@@ -1,134 +1,295 @@
 
 <script setup>
 import { ref, onMounted } from 'vue';
-import { api } from '../api';
+import { api } from '../api.js';
 
-const casos = ref([]);
-const cargando = ref(false);
+const cargando = ref(true);
 const error = ref('');
+const estadisticas = ref({});
+const resultados = ref({});
+const historial = ref([]);
 
-async function cargarCasos() {
+async function cargarResumen() {
   cargando.value = true;
   error.value = '';
 
   try {
-    const respuesta = await api('/estudiante/casos');
+    const respuesta = await api('/estudiante/resumen');
 
-    casos.value = Array.isArray(respuesta)
-      ? respuesta
-      : respuesta.casos || [];
+    estadisticas.value = respuesta.estadisticas || {};
+    resultados.value = respuesta.resultados || {};
+    historial.value = respuesta.historial || [];
   } catch (e) {
-    error.value = e.message || 'No fue posible cargar los casos clínicos.';
+    error.value = e.message || 'No fue posible cargar tu progreso.';
   } finally {
     cargando.value = false;
   }
 }
 
-onMounted(cargarCasos);
+function fecha(valor) {
+  if (!valor) return 'Sin fecha';
+
+  return new Date(valor).toLocaleDateString('es-CO', {
+    day: '2-digit',
+    month: 'long',
+    year: 'numeric'
+  });
+}
+
+function nombreEstado(estado) {
+  const estados = {
+    iniciada: 'Iniciada',
+    decision_registrada: 'Decisión registrada',
+    evaluada: 'Evaluada',
+    evaluacion_fallida: 'Evaluación pendiente'
+  };
+
+  return estados[estado] || estado;
+}
+
+onMounted(cargarResumen);
 </script>
 
 <template>
-  <main class="estudiante">
+  <div class="panel-estudiante">
     <header class="encabezado">
-      <h1>Catálogo de casos clínicos</h1>
-      <p>
-        Explora los casos dermatológicos disponibles para tu aprendizaje.
-      </p>
+      <div>
+        <h1>Mi progreso académico</h1>
+        <p>Consulta tu actividad y evolución en DERMA-SIM.</p>
+      </div>
+
+      <router-link to="/casos" class="btn">
+        Explorar casos
+      </router-link>
     </header>
 
     <p v-if="cargando" class="estado">
-      Cargando casos clínicos...
+      Cargando tu progreso...
     </p>
 
-    <p v-if="error" class="error">
+    <div v-else-if="error" class="error">
       {{ error }}
-    </p>
+      <button class="btn" @click="cargarResumen">
+        Intentar nuevamente
+      </button>
+    </div>
 
-    <section v-if="!cargando && !error">
-      <p v-if="casos.length === 0" class="vacio">
-        No hay casos disponibles por el momento.
-      </p>
+    <template v-else>
+      <h2>Resumen de actividad</h2>
 
-      <div v-else class="casos">
+      <section class="estadisticas">
+        <article class="tarjeta">
+          <span>Casos iniciados</span>
+          <strong>{{ estadisticas.casos_iniciados ?? 0 }}</strong>
+        </article>
+
+        <article class="tarjeta">
+          <span>Casos evaluados</span>
+          <strong>{{ estadisticas.casos_evaluados ?? 0 }}</strong>
+        </article>
+
+        <article class="tarjeta">
+          <span>Casos pendientes</span>
+          <strong>{{ estadisticas.casos_pendientes ?? 0 }}</strong>
+        </article>
+      </section>
+
+      <h2>Resultados del tutor IA</h2>
+
+      <section class="estadisticas">
+        <article class="tarjeta resultado correcto">
+          <span>Correctos</span>
+          <strong>{{ resultados.correctos ?? 0 }}</strong>
+        </article>
+
+        <article class="tarjeta resultado parcial">
+          <span>Parciales</span>
+          <strong>{{ resultados.parciales ?? 0 }}</strong>
+        </article>
+
+        <article class="tarjeta resultado incorrecto">
+          <span>Incorrectos</span>
+          <strong>{{ resultados.incorrectos ?? 0 }}</strong>
+        </article>
+      </section>
+
+      <section class="historial">
+        <h2>Historial de casos</h2>
+
+        <p v-if="historial.length === 0" class="vacio">
+          Todavía no tienes sesiones registradas.
+          ¡Comienza explorando un caso clínico!
+        </p>
+
         <article
-          v-for="caso in casos"
+          v-for="caso in historial"
           :key="caso.id"
           class="caso"
         >
-          <h2>{{ caso.titulo || caso.id }}</h2>
+          <div>
+            <h3>{{ caso.titulo }}</h3>
+            <p>{{ fecha(caso.fecha_inicio) }}</p>
+            <span class="estado-caso">
+              {{ nombreEstado(caso.estado) }}
+            </span>
+          </div>
 
-          <p v-if="caso.descripcion">
-            {{ caso.descripcion }}
-          </p>
+          <div class="detalle">
+            <span v-if="caso.resultado">
+              Resultado: {{ caso.resultado }}
+            </span>
 
-          <p v-if="caso.dificultad" class="dificultad">
-            Dificultad: {{ caso.dificultad }}
-          </p>
+            <router-link
+              v-if="caso.estado === 'evaluada'"
+              :to="`/sesion/${caso.id}/resultado`"
+              class="btn"
+            >
+              Ver resultado
+            </router-link>
 
-          <p class="codigo">
-            Código: {{ caso.id }}
-          </p>
+            <router-link
+              v-else
+              :to="`/caso/${caso.caso_id}`"
+              class="btn sec"
+            >
+              Abrir caso
+            </router-link>
+          </div>
         </article>
-      </div>
-    </section>
-  </main>
+      </section>
+    </template>
+  </div>
 </template>
 
 <style scoped>
-.estudiante {
-  padding: 24px;
-  max-width: 1200px;
-  margin: 0 auto;
+.panel-estudiante {
+  max-width: 1100px;
+  margin: auto;
 }
 
 .encabezado {
-  margin-bottom: 28px;
-}
-
-.encabezado h1 {
-  margin-bottom: 8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 30px;
 }
 
 .encabezado p {
-  color: #666;
+  color: #65717d;
 }
 
-.casos {
+h2 {
+  margin: 28px 0 14px;
+}
+
+.estadisticas {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
-  gap: 20px;
-  margin-top: 24px;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+}
+
+.tarjeta {
+  background: white;
+  border: 1px solid #d9e0e8;
+  border-radius: 12px;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.tarjeta span {
+  color: #65717d;
+  font-size: 14px;
+}
+
+.tarjeta strong {
+  font-size: 30px;
+  color: #1d4e7a;
+}
+
+.correcto strong {
+  color: #27834b;
+}
+
+.parcial strong {
+  color: #b47a19;
+}
+
+.incorrecto strong {
+  color: #c0392b;
+}
+
+.historial {
+  margin-top: 32px;
 }
 
 .caso {
-  padding: 20px;
-  border: 1px solid #ddd;
-  border-radius: 12px;
   background: white;
+  border: 1px solid #d9e0e8;
+  border-radius: 10px;
+  padding: 18px;
+  margin-bottom: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
 }
 
-.caso h2 {
-  margin-top: 0;
+.caso h3 {
+  margin: 0 0 8px;
 }
 
-.dificultad {
-  font-weight: 600;
-}
-
-.codigo {
-  color: #777;
+.caso p {
+  color: #65717d;
   font-size: 13px;
 }
 
-.estado,
-.vacio {
-  color: #666;
+.estado-caso {
+  font-size: 12px;
+  background: #e8f0f8;
+  color: #28506f;
+  padding: 5px 9px;
+  border-radius: 12px;
+}
+
+.detalle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.vacio,
+.estado {
+  color: #65717d;
+  padding: 20px;
 }
 
 .error {
-  color: #c62828;
-  padding: 12px;
+  color: #c0392b;
+  background: #fdecea;
+  padding: 16px;
   border-radius: 8px;
-  background: #ffebee;
+}
+
+.error button {
+  display: block;
+  margin-top: 12px;
+}
+
+.btn.sec {
+  background: white;
+  color: #1d4e7a;
+  border: 1px solid #d9e0e8;
+}
+
+@media (max-width: 650px) {
+  .estadisticas {
+    grid-template-columns: 1fr;
+  }
 }
 </style>

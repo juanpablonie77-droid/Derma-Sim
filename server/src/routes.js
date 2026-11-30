@@ -2,8 +2,13 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import { randomUUID as uid } from 'node:crypto';
-import { db } from './db.js';
+import {
+  randomUUID as uid,
+  randomBytes,
+  createHash
+} from 'node:crypto';
+
+import { enviarCorreoRecuperacion } from './correo.js';import { db } from './db.js';
 import {
   autenticar,
   requerirRol,
@@ -146,13 +151,153 @@ router.post(
   }
 );
 
+
 router.post(
   '/auth/recuperar',
   limitarUso(5),
-  (req, res) => res.json({
-    mensaje: 'Si el correo existe, recibirás instrucciones para restablecer tu clave.'
-  })
+  validar((b) =>
+    !esCorreo(b.correo)
+      ? 'Correo inválido'
+      : null
+  ),
+  async (req, res) => {
+    const correo = req.body.correo.trim().toLowerCase();
+
+    const resultado = await db.query(
+      'SELECT id_usuario FROM usuario WHERE correo_institucional = $1',
+      [correo]
+    );
+
+    const usuario = resultado.rows[0];
+
+    if (usuario) {
+      const token = randomBytes(32).toString('hex');
+      const tokenHash = createHash('sha256')
+        .update(token)
+        .digest('hex');
+
+      const idToken = uid();
+
+      await db.query(
+        `UPDATE token_recuperacion
+         SET usado = TRUE
+         WHERE id_usuario = $1 AND usado = FALSE`,
+        [usuario.id_usuario]
+      );
+
+      await db.query(
+        `INSERT INTO token_recuperacion
+         (id_token, id_usuario, token_hash, expira_en)
+         VALUES ($1, $2, $3, NOW() + INTERVAL '30 minutes')`,
+        [idToken, usuario.id_usuario, tokenHash]
+      );
+
+      const enlace =
+        `${process.env.FRONTEND_URL}/restablecer/${token}`;
+
+      try {
+        await enviarCorreoRecuperacion(correo, enlace);
+      } catch (error) {
+        await db.query(
+          'UPDATE token_recuperacion SET usado = TRUE WHERE id_token = $1',
+          [idToken]
+        );
+
+        console.error('Error enviando correo de recuperación:', error.message);
+      }
+    }
+
+    res.json({
+      mensaje: 'Si el correo existe, recibirás instrucciones para restablecer tu clave.'
+    });
+  }
 );
+
+router.post(
+  '/auth/restablecer',
+  limitarUso(5),
+  validar((b) =>
+    !b.token
+      ? 'El token es obligatorio'
+      : typeof b.clave !== 'string' || b.clave.length < 8
+        ? 'La contraseña debe tener al menos 8 caracteres'
+        : null
+  ),
+  async (req, res) => {
+    const tokenHash = createHash('sha256')
+      .update(req.body.token)
+      .digest('hex');
+
+    const resultado = await db.query(
+      `SELECT id_token, id_usuario
+       FROM token_recuperacion
+       WHERE token_hash = $1
+         AND usado = FALSE
+         AND expira_en > NOW()`,
+      [tokenHash]
+    );
+
+    const registro = resultado.rows[0];
+
+    if (!registro) {
+      return res.status(400).json({
+        error: 'El enlace es inválido o ha expirado. Solicita uno nuevo.'
+      });
+    }
+
+    const passwordHash = bcrypt.hashSync(req.body.clave, 10);
+
+    const conexion = await db.connect();
+
+    try {
+      await conexion.query('BEGIN');
+
+      const bloqueo = await conexion.query(
+        `SELECT id_token
+         FROM token_recuperacion
+         WHERE id_token = $1
+           AND usado = FALSE
+           AND expira_en > NOW()
+         FOR UPDATE`,
+        [registro.id_token]
+      );
+
+      if (!bloqueo.rows.length) {
+        await conexion.query('ROLLBACK');
+
+        return res.status(400).json({
+          error: 'El enlace es inválido o ha expirado.'
+        });
+      }
+
+      await conexion.query(
+        `UPDATE usuario
+         SET password_hash = $1
+         WHERE id_usuario = $2`,
+        [passwordHash, registro.id_usuario]
+      );
+
+      await conexion.query(
+        `UPDATE token_recuperacion
+         SET usado = TRUE
+         WHERE id_usuario = $1`,
+        [registro.id_usuario]
+      );
+
+      await conexion.query('COMMIT');
+
+      res.json({
+        mensaje: 'Contraseña restablecida correctamente.'
+      });
+    } catch (error) {
+      await conexion.query('ROLLBACK');
+      throw error;
+    } finally {
+      conexion.release();
+    }
+  }
+);
+
 
 // --- Avisos ---
 
@@ -259,6 +404,80 @@ router.get('/estudiante/casos', autenticar, requerirRol('estudiante'), async (re
 router.get('/estudiante/casos/:id', autenticar, requerirRol('estudiante'), async (req, res) => {
   res.json(await CasoService.obtener(req.params.id));
 });
+
+// --- Panel de progreso del estudiante ---
+
+router.get(
+  '/estudiante/resumen',
+  autenticar,
+  requerirRol('estudiante'),
+  async (req, res) => {
+    const idUsuario = req.usuario.id;
+
+    const estadisticas = await db.query(`
+      SELECT
+        COUNT(*)::int AS casos_iniciados,
+        COUNT(*) FILTER (
+          WHERE estado = 'evaluada'
+        )::int AS casos_evaluados,
+        COUNT(*) FILTER (
+          WHERE estado IN (
+            'iniciada',
+            'decision_registrada',
+            'evaluacion_fallida'
+          )
+        )::int AS casos_pendientes,
+        COUNT(*) FILTER (
+          WHERE estado = 'evaluacion_fallida'
+        )::int AS evaluaciones_fallidas
+      FROM sesion
+      WHERE id_usuario = $1
+    `, [idUsuario]);
+
+    const resultados = await db.query(`
+      SELECT
+        COUNT(*) FILTER (
+          WHERE e.resultado = 'correcto'
+        )::int AS correctos,
+        COUNT(*) FILTER (
+          WHERE e.resultado = 'parcial'
+        )::int AS parciales,
+        COUNT(*) FILTER (
+          WHERE e.resultado = 'incorrecto'
+        )::int AS incorrectos
+      FROM sesion s
+      LEFT JOIN evaluacion e
+        ON e.id_sesion = s.id_sesion
+      WHERE s.id_usuario = $1
+    `, [idUsuario]);
+
+    const historial = await db.query(`
+      SELECT
+        s.id_sesion AS id,
+        c.id_caso AS caso_id,
+        c.titulo,
+        s.estado,
+        s.fecha_inicio,
+        s.fecha_fin,
+        e.resultado
+      FROM sesion s
+      INNER JOIN caso c
+        ON c.id_caso = s.id_caso
+      LEFT JOIN evaluacion e
+        ON e.id_sesion = s.id_sesion
+      WHERE s.id_usuario = $1
+      ORDER BY s.fecha_inicio DESC
+      LIMIT 20
+    `, [idUsuario]);
+
+    res.json({
+      estadisticas: estadisticas.rows[0],
+      resultados: resultados.rows[0],
+      historial: historial.rows
+    });
+  }
+);
+
 router.post(
   '/casos/:id/activar',
   autenticar,

@@ -17,11 +17,26 @@ const salir = () => { auth.salir(); router.push('/login'); };
     Panel de revisión
   </router-link>
 
-  <span>{{ auth.usuario.nombre }}</span>
+<span>{{ auth.usuario.nombre }}</span>
 
-  <button class="btn sec" @click="salir">
-    Cerrar sesión
-  </button>
+<router-link
+  v-if="auth.usuario.rol === 'estudiante'"
+  to="/perfil"
+  class="btn"
+>
+  Mi perfil
+</router-link>
+
+<router-link
+  v-if="auth.usuario.rol === 'estudiante'"
+  to="/tutor"
+  class="btn"
+>
+  Tutor IA
+</router-link>
+<button class="btn sec" @click="salir">
+  Cerrar sesión
+</button>
 
 </div>
   </header>

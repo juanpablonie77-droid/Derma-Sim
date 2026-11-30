@@ -14,6 +14,10 @@ import Decision from './views/Decision.vue';
 import Resultado from './views/Resultado.vue';
 import Revisor from './views/Revisor.vue';
 import Estudiante from './views/Estudiante.vue';
+import Perfil from './views/Perfil.vue';
+import Tutor from './views/Tutor.vue';
+import Recuperar from './views/Recuperar.vue';
+
 
 const router = createRouter({
   history: createWebHistory(),
@@ -27,6 +31,9 @@ const router = createRouter({
     { path: '/sesion/:id/resultado', component: Resultado },
     { path: '/revisor', component: Revisor },
     { path: '/estudiante', component: Estudiante },
+    { path: '/perfil', component: Perfil },
+    { path: '/tutor', component: Tutor },
+    { path: '/recuperar', component: Recuperar, meta: { publica: true } },
   ],
 });
 
