@@ -6,7 +6,7 @@ const salir = () => { auth.salir(); router.push('/login'); };
 </script>
 <template>
   <header class="top">
-    <router-link to="/casos" class="marca"><b>Derma-Sim</b> · Línea ONCO-SIM · USC</router-link>
+    <router-link to="/casos" class="marca"><span class="marca-simbolo" aria-hidden="true">DS</span><span><b>Derma-Sim</b><small>Línea ONCO-SIM · USC</small></span></router-link>
     <div v-if="auth.usuario" class="usr">
 
   <router-link
@@ -17,10 +17,11 @@ const salir = () => { auth.salir(); router.push('/login'); };
     Panel de revisión
   </router-link>
 
-<span>{{ auth.usuario.nombre }}</span>
+<span class="nombre-usuario">{{ auth.usuario.nombre }}</span>
+<router-link v-if="auth.usuario.rol === 'estudiante'" to="/estudiante" class="btn nav-link">Mi progreso</router-link>
 
 <router-link
-  v-if="auth.usuario.rol === 'estudiante'"
+  v-if="['estudiante', 'revisor'].includes(auth.usuario.rol)"
   to="/perfil"
   class="btn"
 >
@@ -41,6 +42,6 @@ const salir = () => { auth.salir(); router.push('/login'); };
 </div>
   </header>
   <div class="aviso">Aplicativo con fines exclusivamente educativos. No sustituye el criterio clínico ni emite diagnósticos reales.</div>
-  <main><router-view /></main>
+  <main class="app-contenido"><router-view /></main>
   <footer>USC · Formación en razonamiento clínico dermatológico · Casos ficticios o de fuentes públicas desidentificadas</footer>
 </template>

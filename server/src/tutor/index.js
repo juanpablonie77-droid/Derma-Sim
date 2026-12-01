@@ -3,7 +3,11 @@ import { ErrorIANoDisponible } from '../errores.js';
 
 export class PromptBuilder {
   constructor() { this.partes = []; this.tieneReferencia = false; }
-  conCaso(c) { this.partes.push(`Caso: ${c.historia_clinica}`); return this; }
+conCaso(c) {
+  const historia = c.historia_simulada || c.historia_clinica;
+  this.partes.push(`Caso clínico (ESCENARIO SIMULADO PARA FINES EDUCATIVOS): ${historia}`);
+  return this;
+}
   conDecision(d) { this.partes.push(`Decisión del estudiante: ${d.diagnostico}`); return this; }
   conReferencia(dx) { this.partes.push(`Diagnóstico de referencia: ${dx}`); this.tieneReferencia = true; return this; }
   conInstrucciones(t) { this.partes.push(t); return this; }

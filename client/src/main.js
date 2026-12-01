@@ -17,6 +17,8 @@ import Estudiante from './views/Estudiante.vue';
 import Perfil from './views/Perfil.vue';
 import Tutor from './views/Tutor.vue';
 import Recuperar from './views/Recuperar.vue';
+import RecuperacionEnviada from './views/RecuperacionEnviada.vue';
+import Restablecer from './views/Restablecer.vue';
 
 
 const router = createRouter({
@@ -34,6 +36,8 @@ const router = createRouter({
     { path: '/perfil', component: Perfil },
     { path: '/tutor', component: Tutor },
     { path: '/recuperar', component: Recuperar, meta: { publica: true } },
+    { path: '/recuperacion-enviada', component: RecuperacionEnviada, meta: { publica: true } },
+    { path: '/restablecer/:token', component: Restablecer, meta: { publica: true } },
   ],
 });
 

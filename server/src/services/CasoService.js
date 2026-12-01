@@ -33,6 +33,7 @@ export const CasoService = {
         id_caso AS id,
         titulo,
         historia_clinica,
+        historia_simulada,
         dificultad
       FROM caso
       WHERE id_caso = $1 AND estado = 'activo'
@@ -74,7 +75,7 @@ export const CasoService = {
           AS desidentificada_verificada
       FROM caso c
       LEFT JOIN imagen i ON i.id_caso = c.id_caso
-      WHERE c.estado IN ('borrador', 'revisado')
+      WHERE c.estado IN ('borrador', 'revisado', 'activo', 'inactivo')
       GROUP BY c.id_caso
       ORDER BY c.fecha_creacion
     `);
@@ -95,8 +96,7 @@ export const CasoService = {
         estado
       FROM caso
       WHERE id_caso = $1
-        AND estado IN ('borrador', 'revisado')
-    `, [id]);
+AND estado IN ('borrador', 'revisado', 'activo', 'inactivo')    `, [id]);
 
     const caso = resultado.rows[0];
 
@@ -205,6 +205,30 @@ export const CasoService = {
     }
   },
 
+  // DESACTIVAR TEMPORALMENTE UN CASO
+  async desactivar(id) {
+    const resultado = await db.query(`
+      UPDATE caso
+      SET estado = 'inactivo'
+      WHERE id_caso = $1
+        AND estado = 'activo'
+      RETURNING id_caso AS id, estado
+    `, [id]);
+
+    if (!resultado.rows.length) {
+      throw new HttpError(
+        422,
+        'El caso no existe o no se encuentra activo'
+      );
+    }
+
+    return {
+      id,
+      estado: 'inactivo',
+      mensaje: 'Caso desactivado correctamente'
+    };
+  },
+
   // ACTIVAR UN CASO DESPUÉS DE TODAS LAS VERIFICACIONES
   async activar(id) {
     const resultado = await db.query(
@@ -218,10 +242,10 @@ export const CasoService = {
       throw new HttpError(404, 'Caso no encontrado');
     }
     
-    if (caso.estado !== 'revisado') {
+    if (!['revisado', 'inactivo'].includes(caso.estado)) {
   throw new HttpError(
     422,
-    'El caso debe haber pasado por revisión antes de activarse'
+    'El caso debe estar revisado o inactivo para poder activarse'
   );
 }
     const resultadoImagenes = await db.query(

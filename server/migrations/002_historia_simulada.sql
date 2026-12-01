@@ -1,0 +1,2 @@
+ALTER TABLE caso
+ADD COLUMN IF NOT EXISTS historia_simulada TEXT;

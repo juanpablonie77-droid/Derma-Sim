@@ -25,3 +25,10 @@ dist/
 
 # Imágenes locales
 /server/public/imagenes/ham10000/
+
+# Respaldos y archivos temporales de desarrollo
+client/src_respaldo_diseno/
+client/DERMASIM_FRONTEND.txt
+server/DERMASIM_BACKEND.txt
+DERMA-SIM-Diseno.zip
+

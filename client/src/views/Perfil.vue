@@ -1,4 +1,3 @@
-
 <script setup>
 import { computed } from 'vue';
 import { useAuth } from '../stores.js';
@@ -25,12 +24,12 @@ const rolTexto = computed(() => {
         </p>
       </div>
 
-      <router-link to="/casos" class="btn">
-        Volver a los casos
+      <router-link :to="usuario?.rol === 'revisor' ? '/revisor' : '/casos'" class="btn">
+        {{ usuario?.rol === 'revisor' ? 'Volver al panel de revisión' : 'Volver a los casos' }}
       </router-link>
     </header>
 
-    <section v-if="usuario" class="perfil-tarjeta">
+    <div v-if="usuario" class="perfil-grid"><section class="perfil-tarjeta">
       <div class="avatar">
         {{ usuario.nombre?.charAt(0)?.toUpperCase() || 'U' }}
       </div>
@@ -64,7 +63,7 @@ const rolTexto = computed(() => {
         Esta información corresponde a los datos registrados
         en tu cuenta.
       </p>
-    </section>
+    </section><aside v-if="usuario.rol === 'revisor'" class="panel perfil-actividad"><p class="eyebrow">GESTIÓN CLÍNICA</p><h2>Tu espacio de revisión</h2><p class="sub">Administra los casos educativos y verifica su disponibilidad para los estudiantes.</p><div class="tareas-perfil"><article><h3>Revisión clínica</h3><p>Consulta diagnósticos de referencia y registra tus observaciones.</p></article><article><h3>Clasificación y seguridad</h3><p>Asigna dificultad y verifica la licencia y desidentificación de las imágenes.</p></article><article><h3>Administración de casos</h3><p>Activa, desactiva y reactiva casos desde tu panel.</p></article></div><router-link to="/revisor" class="btn">Ir al panel de revisión →</router-link></aside><aside v-else class="panel perfil-actividad"><p class="eyebrow">ACTIVIDAD ACADÉMICA</p><h2>Tu aprendizaje en Derma-Sim</h2><p class="sub">Consulta tus sesiones, resultados y evolución en el panel de progreso.</p><router-link v-if="usuario.rol === 'estudiante'" to="/estudiante" class="btn">Ver mi progreso →</router-link></aside></div>
 
     <section v-else class="perfil-tarjeta">
       <h2>No hay una sesión activa</h2>
@@ -168,4 +167,8 @@ const rolTexto = computed(() => {
     padding: 20px;
   }
 }
+.tareas-perfil { display:grid; gap:10px; margin:18px 0; }
+.tareas-perfil article { background:#f4f7f9; padding:14px 16px; border-radius:8px; }
+.tareas-perfil h3 { margin:0 0 4px; color:#294c64; }
+.tareas-perfil p { margin:0; color:#647382; font-size:13px; }
 </style>

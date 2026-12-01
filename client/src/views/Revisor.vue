@@ -1,12 +1,41 @@
 
 <script setup>
-import { ref, onMounted } from 'vue';
+import { ref, computed, onMounted } from 'vue';
 import { api } from '../api.js';
 
 const casos = ref([]);
+const filtroEstado = ref('pendientes');
+
+const casosPendientes = computed(() =>
+  casos.value.filter(c =>
+    ['borrador', 'revisado'].includes(c.estado)
+  )
+);
+
+const casosActivos = computed(() =>
+  casos.value.filter(c => c.estado === 'activo')
+);
+
+const casosInactivos = computed(() =>
+  casos.value.filter(c => c.estado === 'inactivo')
+);
+
+const casosFiltrados = computed(() => {
+  if (filtroEstado.value === 'activos') {
+    return casosActivos.value;
+  }
+
+  if (filtroEstado.value === 'inactivos') {
+    return casosInactivos.value;
+  }
+
+  return casosPendientes.value;
+});
+
 const casoSeleccionado = ref(null);
 const resultado = ref('');
 const comentario = ref('');
+const dificultad = ref('');
 const cargando = ref(false);
 const error = ref('');
 const mensaje = ref('');
@@ -41,6 +70,7 @@ async function abrirCaso(id) {
 
   try {
     casoSeleccionado.value = await api(`/revisor/casos/${id}`);
+    dificultad.value = casoSeleccionado.value.dificultad || '';
     resultado.value = '';
     comentario.value = '';
   } catch (e) {
@@ -141,6 +171,76 @@ async function activarCaso() {
   }
 }
 
+async function guardarDificultad() {
+  if (!casoSeleccionado.value) return;
+
+  if (!['baja', 'media', 'alta'].includes(dificultad.value)) {
+    error.value = 'Debes seleccionar una dificultad.';
+    return;
+  }
+
+  cargando.value = true;
+  error.value = '';
+  mensaje.value = '';
+
+  try {
+    const respuesta = await api(
+      `/revisor/casos/${casoSeleccionado.value.id}/dificultad`,
+      {
+        method: 'PUT',
+        body: {
+          dificultad: dificultad.value
+        }
+      }
+    );
+
+    casoSeleccionado.value.dificultad = respuesta.dificultad;
+    mensaje.value = respuesta.mensaje;
+
+  } catch (e) {
+    error.value = e.message;
+  } finally {
+    cargando.value = false;
+  }
+}
+
+async function desactivarCaso() {
+  if (!casoSeleccionado.value) return;
+
+  const confirmar = window.confirm(
+    '¿Deseas desactivar este caso? Dejará de estar disponible para los estudiantes, pero conservará toda su información.'
+  );
+
+  if (!confirmar) return;
+
+  error.value = '';
+  mensaje.value = '';
+  cargando.value = true;
+
+  try {
+    const respuesta = await api(
+      `/casos/${casoSeleccionado.value.id}/desactivar`,
+      {
+        method: 'POST'
+      }
+    );
+
+    mensaje.value =
+      respuesta.mensaje ||
+      'Caso desactivado correctamente';
+
+    casoSeleccionado.value = null;
+    filtroEstado.value = 'inactivos';
+
+    await cargarCasos();
+
+  } catch (e) {
+    error.value = e.message;
+  } finally {
+    cargando.value = false;
+  }
+}
+
 onMounted(cargarCasos);
 </script>
 
@@ -156,13 +256,35 @@ onMounted(cargarCasos);
     <p v-if="mensaje" class="mensaje">{{ mensaje }}</p>
 
     <section v-if="!casoSeleccionado">
-      <h2>Casos pendientes</h2>
+  <h2>Administración de casos</h2>
+
+  <div class="filtros-estado">
+    <button
+      :class="['btn', { seleccionado: filtroEstado === 'pendientes' }]"
+      @click="filtroEstado = 'pendientes'"
+    >
+      Pendientes ({{ casosPendientes.length }})
+    </button>
+
+    <button
+      :class="['btn', { seleccionado: filtroEstado === 'activos' }]"
+      @click="filtroEstado = 'activos'"
+    >
+      Activos ({{ casosActivos.length }})
+    </button>
+
+    <button
+      :class="['btn', { seleccionado: filtroEstado === 'inactivos' }]"
+      @click="filtroEstado = 'inactivos'"
+    >
+      Inactivos ({{ casosInactivos.length }})
+    </button>
+  </div>
 
       <p v-if="cargando">Cargando casos...</p>
 
-      <div v-else-if="casos.length" class="grid">
-        <article
-          v-for="caso in casos"
+<div v-else-if="casosFiltrados.length" class="grid">        <article
+          v-for="caso in casosFiltrados"
           :key="caso.id"
           class="card"
         >
@@ -185,8 +307,7 @@ onMounted(cargarCasos);
         </article>
       </div>
 
-      <p v-else>No hay casos pendientes de revisión.</p>
-    </section>
+<p v-else>No hay casos en esta categoría.</p>    </section>
 
     <section v-else class="detalle-revisor">
       <button
@@ -214,6 +335,36 @@ onMounted(cargarCasos);
         </p>
       </div>
 
+      <div class="panel">
+  <h3>Dificultad del caso</h3>
+
+  <p>
+    Asigna el nivel de dificultad según la complejidad
+    clínica y dermatoscópica del caso.
+  </p>
+
+  <label for="dificultad">
+    Nivel de dificultad
+  </label>
+
+  <select id="dificultad" v-model="dificultad">
+    <option value="" disabled>
+      Selecciona un nivel
+    </option>
+    <option value="baja">Básico</option>
+    <option value="media">Intermedio</option>
+    <option value="alta">Avanzado</option>
+  </select>
+
+  <button
+    class="btn"
+    :disabled="cargando || !dificultad"
+    @click="guardarDificultad"
+  >
+    {{ cargando ? 'Guardando...' : 'Guardar dificultad' }}
+  </button>
+</div>
+      
       <h3>Imágenes dermatoscópicas</h3>
 
       <div class="imagenes-revisor">
@@ -276,8 +427,7 @@ onMounted(cargarCasos);
         </article>
       </div>
 
-      <div class="panel" v-if="casoSeleccionado.estado !== 'revisado'">
-        <h3>Decisión clínica</h3>
+      <div class="panel" v-if="casoSeleccionado.estado === 'borrador'">        <h3>Decisión clínica</h3>
 
         <label for="resultado">
           Resultado de revisión
@@ -312,6 +462,47 @@ onMounted(cargarCasos);
           {{ cargando ? 'Guardando...' : 'Guardar revisión' }}
         </button>
       </div>
+
+      <div
+  v-if="casoSeleccionado.estado === 'activo'"
+  class="panel desactivacion"
+>
+  <h3>Administración del caso</h3>
+
+  <p>
+    Este caso está disponible para los estudiantes.
+    Puedes desactivarlo temporalmente sin eliminar
+    su información.
+  </p>
+
+  <button
+    class="btn desactivar"
+    :disabled="cargando"
+    @click="desactivarCaso"
+  >
+    {{ cargando ? 'Desactivando...' : 'Desactivar caso' }}
+  </button>
+</div>
+
+<div
+  v-if="casoSeleccionado.estado === 'inactivo'"
+  class="panel activacion"
+>
+  <h3>Reactivar caso</h3>
+
+  <p>
+    Este caso está desactivado temporalmente.
+    Puedes volver a habilitarlo para los estudiantes.
+  </p>
+
+  <button
+    class="btn activar"
+    :disabled="cargando"
+    @click="activarCaso"
+  >
+    {{ cargando ? 'Reactivando...' : 'Reactivar caso' }}
+  </button>
+</div>
 
       <div
         v-if="casoSeleccionado.estado === 'revisado'"
@@ -434,5 +625,34 @@ onMounted(cargarCasos);
 
 .sub {
   color: #666;
+}
+
+.filtros-estado {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 20px 0;
+}
+
+.filtros-estado .btn {
+  background: #e8eef4;
+  color: #174c75;
+}
+
+.filtros-estado .btn.seleccionado {
+  background: #174c75;
+  color: white;
+}
+
+.desactivacion {
+  border-color: #c62828;
+}
+
+.desactivar {
+  background: #c62828;
+}
+
+.desactivar:hover:not(:disabled) {
+  background: #a51d1d;
 }
 </style>

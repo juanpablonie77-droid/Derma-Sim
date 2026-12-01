@@ -1,4 +1,3 @@
-
 <script setup>
 import { ref, onMounted } from 'vue';
 import { api } from '../api.js';
@@ -54,12 +53,12 @@ onMounted(cargarResumen);
   <div class="panel-estudiante">
     <header class="encabezado">
       <div>
-        <h1>Mi progreso académico</h1>
+        <p class="eyebrow">PANEL DEL ESTUDIANTE</p><h1>Mi progreso académico</h1>
         <p>Consulta tu actividad y evolución en DERMA-SIM.</p>
       </div>
 
       <router-link to="/casos" class="btn">
-        Explorar casos
+        Practicar un caso →
       </router-link>
     </header>
 
@@ -114,7 +113,7 @@ onMounted(cargarResumen);
       </section>
 
       <section class="historial">
-        <h2>Historial de casos</h2>
+        <h2>Casos recientemente practicados</h2>
 
         <p v-if="historial.length === 0" class="vacio">
           Todavía no tienes sesiones registradas.

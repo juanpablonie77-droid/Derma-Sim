@@ -364,6 +364,36 @@ router.get(
     res.json(await CasoService.obtenerParaRevision(req.params.id));
   }
 );
+  // Asignar dificultad pedagógica al caso
+  router.put(
+    '/revisor/casos/:id/dificultad',
+    autenticar,
+    requerirRol('revisor'),
+    validar((b) =>
+      !['baja', 'media', 'alta'].includes(b.dificultad)
+        ? 'Selecciona una dificultad válida: baja, media o alta'
+        : null
+    ),
+    async (req, res) => {
+      const resultado = await db.query(`
+        UPDATE caso
+        SET dificultad = $1
+        WHERE id_caso = $2
+          AND estado IN ('borrador', 'revisado', 'activo', 'inactivo')        RETURNING id_caso AS id, dificultad
+      `, [req.body.dificultad, req.params.id]);
+
+      if (!resultado.rows.length) {
+        return res.status(404).json({
+          error: 'Caso no encontrado o no disponible para clasificación'
+        });
+      }
+
+      res.json({
+        mensaje: 'Dificultad actualizada correctamente',
+        ...resultado.rows[0]
+      });
+    }
+  );
 
 router.post(
   '/revisor/casos/:id/revision',
@@ -484,6 +514,16 @@ router.post(
   requerirRol('revisor'),
   async (req, res) => {
     res.json(await CasoService.activar(req.params.id));
+  }
+);
+
+// Desactivar temporalmente un caso
+router.post(
+  '/casos/:id/desactivar',
+  autenticar,
+  requerirRol('revisor'),
+  async (req, res) => {
+    res.json(await CasoService.desactivar(req.params.id));
   }
 );
 
