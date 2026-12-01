@@ -8,8 +8,19 @@ const caso = { historia_clinica: 'Lesión en espalda', diagnostico_referencia: '
 
 test('PromptBuilder incluye las cuatro partes', () => {
   const p = new PromptBuilder().conCaso(caso).conDecision({ diagnostico: 'Melanoma' }).conReferencia('Sospecha de melanoma').conInstrucciones('X').build();
-  for (const t of ['Caso:', 'Decisión del estudiante: Melanoma', 'Diagnóstico de referencia: Sospecha de melanoma', 'X']) assert.match(p, new RegExp(t));
-});
+assert.ok(p.includes(
+  'Caso clínico (ESCENARIO SIMULADO PARA FINES EDUCATIVOS): Lesión en espalda'
+));
+
+assert.ok(p.includes(
+  'Decisión del estudiante: Melanoma'
+));
+
+assert.ok(p.includes(
+  'Diagnóstico de referencia: Sospecha de melanoma'
+));
+
+assert.ok(p.includes('X'));});
 test('PromptBuilder sin referencia lanza error', () => {
   assert.throws(() => new PromptBuilder().conCaso(caso).build(), /Falta el diagnóstico de referencia/);
 });
