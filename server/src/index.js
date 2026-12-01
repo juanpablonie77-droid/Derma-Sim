@@ -21,6 +21,26 @@ app.use(
 
 app.use('/api', router);
 
+// Servir el frontend Vue en producción
+const frontendDist = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '../../client/dist'
+);
+
+app.use('/api', (req, res) => {
+  res.status(404).json({ error: 'Ruta no encontrada' });
+});
+
+app.use('/imagenes', (req, res) => {
+  res.sendStatus(404);
+});
+
+app.use(express.static(frontendDist));
+
+app.get('/{*ruta}', (req, res) => {
+  res.sendFile(path.join(frontendDist, 'index.html'));
+});
+
 app.use((err, req, res, next) => {
   if (err.status) {
     return res.status(err.status).json({ error: err.message });
