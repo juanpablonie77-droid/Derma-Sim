@@ -32,3 +32,14 @@ client/DERMASIM_FRONTEND.txt
 server/DERMASIM_BACKEND.txt
 DERMA-SIM-Diseno.zip
 
+# Entorno virtual de Python
+ml-service/venv/
+
+# Archivos temporales de Python
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+
+# Dataset y archivos comprimidos de entrenamiento
+datasets/HAM10000/ham10000_cnn.zip

@@ -1,0 +1,39 @@
+
+> derma-sim-server@1.0.0 test
+> node --test test/*.test.js
+
+Ô£ö CP019 el adaptador devuelve el formato interno (1.5944ms)
+Ô£ö CP020 las f├íbricas crean el cliente correcto y lo decoran con m├®tricas (0.3067ms)
+Ô£ö CP021 la retroalimentaci├│n explicable env├¡a la referencia y pide evidencia (0.2659ms)
+Ô£ö CP022 la retroalimentaci├│n breve pide tres frases (0.1709ms)
+Ô£ö CP024 respuesta incompleta del tutor no genera texto inventado (0.5277ms)
+Ô£ö CP024 Gemini con l├¡mite agotado (HTTP 429) se reporta como servicio no disponible (0.7796ms)
+Ô£ö CP033 el decorador mide el tiempo de respuesta (23.213ms)
+Ô£ö CP012 un caso inexistente o inactivo responde 404 (1.6183ms)
+Ô£ö CP016 evaluar sin decisi├│n responde 409 (0.6389ms)
+Ô£ö CP024 si la IA falla: 503, sesi├│n "evaluacion_fallida" y sin texto inventado (6.6729ms)
+Ô£ö CP025 se puede reintentar sin volver a pedir la decisi├│n (0.895ms)
+Ô£ö CP027 y CP041 no se activa un caso sin licencia ni desidentificaci├│n verificadas (0.4256ms)
+Ô£ö CP028 no se activa un caso sin revisi├│n cl├¡nica aprobada (0.1779ms)
+Ô£ö CP029 un caso completo y aprobado pasa a "activo" (0.8284ms)
+Ô£ö CP030 y CP038 iniciar pr├íctica exige aceptar avisos y registra la aceptaci├│n (0.3768ms)
+Ô£ö CP032 una sesi├│n ya evaluada no admite otra evaluaci├│n (0.2652ms)
+Ô£ö CP034 y CP039 recorrido completo: evaluaci├│n guardada y m├®trica "ok" (2.3294ms)
+Ô£ö CP035 si falla el guardado de la m├®trica se registra el error (1.3159ms)
+Ô£ö Seguridad: un estudiante no puede ver la sesi├│n de otro (0.4612ms)
+Ô£ö PromptBuilder incluye las cuatro partes (1.1344ms)
+Ô£ö PromptBuilder sin referencia lanza error (0.3884ms)
+Ô£ö Adapter convierte al formato interno (0.3502ms)
+Ô£ö Veredicto parcial e incorrecto (0.249ms)
+Ô£ö Estrategias incluyen la referencia (explicable) o piden tres frases (breve) (0.2086ms)
+Ô£ö F├íbrica simulada crea un tutor que funciona sin conexi├│n y mide el tiempo (0.246ms)
+Ô£ö State: transiciones v├ílidas y reintento tras fallo de IA (0.1349ms)
+Ô£ö State: evaluar sin decisi├│n y doble evaluaci├│n se rechazan (0.1637ms)
+Ôä╣ tests 27
+Ôä╣ suites 0
+Ôä╣ pass 27
+Ôä╣ fail 0
+Ôä╣ cancelled 0
+Ôä╣ skipped 0
+Ôä╣ todo 0
+Ôä╣ duration_ms 272.75

@@ -1,0 +1,25 @@
+{
+    "modelo": "DERMA-SIM CNN V3",
+    "arquitectura": "MobileNetV2",
+    "imagen": [
+        224,
+        224,
+        3
+    ],
+    "clases": [
+        "MEL",
+        "NV",
+        "BCC",
+        "AKIEC",
+        "BKL",
+        "DF",
+        "VASC"
+    ],
+    "numero_clases": 7,
+    "evaluacion_test": {
+        "accuracy": 0.7468,
+        "balanced_accuracy": 0.5519,
+        "f1_macro": 0.5243
+    },
+    "uso": "Apoyo educativo, no diagnostico medico"
+}
