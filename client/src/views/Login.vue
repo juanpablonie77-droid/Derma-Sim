@@ -26,6 +26,11 @@ const mensaje = ref(
 
 const segundosRestantes = ref(0);
 
+const segundosReenvio = ref(0);
+const reenviando = ref(false);
+
+let temporizadorReenvio = null;
+
 let temporizador = null;
 
 const desafio = computed(() => auth.desafio);
@@ -100,6 +105,90 @@ function manejarError(e) {
   }
 }
 
+function detenerTemporizadorReenvio() {
+
+  if (temporizadorReenvio !== null) {
+    clearInterval(temporizadorReenvio);
+    temporizadorReenvio = null;
+  }
+
+  segundosReenvio.value = 0;
+}
+
+function iniciarTemporizadorReenvio(segundos = 60) {
+
+  detenerTemporizadorReenvio();
+
+  const vencimiento =
+    Date.now() + segundos * 1000;
+
+  segundosReenvio.value = segundos;
+
+  temporizadorReenvio = setInterval(() => {
+
+    segundosReenvio.value = Math.max(
+      0,
+      Math.ceil((vencimiento - Date.now()) / 1000)
+    );
+
+    if (segundosReenvio.value === 0) {
+      detenerTemporizadorReenvio();
+    }
+
+  }, 1000);
+}
+
+async function reenviarCodigo() {
+
+  if (
+    cargando.value ||
+    reenviando.value ||
+    segundosReenvio.value > 0 ||
+    etapa.value !== 'correo'
+  ) {
+    return;
+  }
+
+  limpiarMensajes();
+
+  reenviando.value = true;
+  cargando.value = true;
+
+  try {
+
+    const resultado =
+      await auth.reenviarCorreo();
+
+    codigo.value = '';
+
+    mensaje.value =
+      'Enviamos un nuevo código a tu correo. Utiliza únicamente el código más reciente.';
+
+    intentosRestantes.value =
+      resultado.intentosRestantes ?? null;
+
+    iniciarTemporizador(
+      resultado.expiraEnSegundos || 600
+    );
+
+    iniciarTemporizadorReenvio(
+      resultado.reenvioEnSegundos || 60
+    );
+
+  } catch (e) {
+
+    manejarError(e);
+
+    iniciarTemporizadorReenvio(60);
+
+  } finally {
+
+    reenviando.value = false;
+    cargando.value = false;
+
+  }
+}
+
 // --- Primer factor ---
 
 async function iniciarSesion() {
@@ -119,7 +208,9 @@ async function iniciarSesion() {
     codigo.value = '';
 
     if (resultado.requiereVerificacionCorreo) {
-      etapa.value = 'correo';
+  etapa.value = 'correo';
+
+  iniciarTemporizadorReenvio(60);
 
       mensaje.value =
         'Enviamos un código de seguridad a tu correo electrónico.';
@@ -161,7 +252,7 @@ async function verificarCorreo() {
 
     codigo.value = '';
     etapa.value = 'totp';
-
+    detenerTemporizadorReenvio();
     mensaje.value =
       'Correo verificado. Ahora configura Google Authenticator.';
 
@@ -218,7 +309,7 @@ function volverAlLogin() {
   if (cargando.value) return;
 
   detenerTemporizador();
-
+  detenerTemporizadorReenvio();
   auth.cancelarDesafio();
 
   etapa.value = 'login';
@@ -230,6 +321,7 @@ function volverAlLogin() {
 
 onUnmounted(() => {
   detenerTemporizador();
+  detenerTemporizadorReenvio();
   auth.cancelarDesafio();
 });
 </script>
@@ -418,7 +510,29 @@ onUnmounted(() => {
             : 'Verificar correo'
         }}
       </button>
+<p class="ayuda-reenvio">
+  ¿No recibiste el código?
+  Revisa tu bandeja de spam o correo no deseado.
+</p>
 
+<button
+  class="btn-secundario-2fa"
+  type="button"
+  :disabled="
+    cargando ||
+    reenviando ||
+    segundosReenvio > 0
+  "
+  @click="reenviarCodigo"
+>
+  {{
+    reenviando
+      ? 'Enviando nuevo código...'
+      : segundosReenvio > 0
+        ? `Reenviar código (${segundosReenvio} s)`
+        : 'Reenviar código'
+  }}
+</button>
       <button
         class="btn-secundario-2fa"
         type="button"
@@ -709,4 +823,13 @@ summary {
   cursor: pointer;
   color: #1d4e7a;
 }
+
+.ayuda-reenvio {
+  font-size: 13px;
+  color: #64748b;
+  text-align: center;
+  line-height: 1.5;
+  margin: 8px 0;
+}
+
 </style>

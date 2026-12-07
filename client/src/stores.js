@@ -68,6 +68,43 @@ export const useAuth = defineStore('auth', {
       return resultado;
     },
 
+    // --- Reenviar codigo de correo ---
+
+    async reenviarCorreo() {
+
+      if (
+        !this.desafio?.idDesafio ||
+        !this.desafio?.requiereVerificacionCorreo
+      ) {
+        throw new Error(
+          'No existe una verificación de correo pendiente'
+        );
+      }
+
+      const resultado = await api(
+        '/auth/reenviar-correo-2fa',
+        {
+          method: 'POST',
+          body: {
+            idDesafio: this.desafio.idDesafio
+          }
+        }
+      );
+
+      if (resultado.reenviado !== true) {
+        throw new Error(
+          'No fue posible reenviar el código'
+        );
+      }
+
+      this.desafio = {
+        ...this.desafio,
+        ...resultado
+      };
+
+      return resultado;
+    },
+
     // --- Verificar correo para configurar el 2FA ---
 
     async verificarCorreo(codigo) {

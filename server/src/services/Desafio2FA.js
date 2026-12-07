@@ -274,7 +274,10 @@ export class Desafio2FA {
           $2,
           $3,
           $4,
-          NOW() + INTERVAL '5 minutes'
+          NOW() + CASE
+            WHEN $4::boolean THEN INTERVAL '5 minutes'
+            ELSE INTERVAL '10 minutes'
+          END
         )
       `, [
         idDesafio,
@@ -319,9 +322,103 @@ export class Desafio2FA {
       requiereConfiguracion,
       requiereVerificacionCorreo: requiereConfiguracion,
       idDesafio,
-      expiraEnSegundos: 300
+      expiraEnSegundos: requiereConfiguracion ? 600 : 300    };
+  }
+
+
+  // Reenviar codigo de verificacion de correo
+  static async reenviarCorreo(
+    idDesafio,
+    limitarCorreoCuenta
+  ) {
+
+    const codigoCorreo =
+      String(randomInt(0, 1000000)).padStart(6, '0');
+
+    const nuevoHash = hashCodigo(
+      idDesafio,
+      codigoCorreo
+    );
+
+    const datos = await transaccion(async (conexion) => {
+
+      const { usuario, desafio } =
+        await obtenerDesafio(conexion, idDesafio);
+
+      if (
+        usuario.totp_habilitado ||
+        desafio.correo_verificado
+      ) {
+        throw new HttpError(
+          400,
+          'Esta solicitud ya no requiere verificación de correo'
+        );
+      }
+
+      // Aplicar el mismo limite utilizado durante el login
+      limitarCorreoCuenta(usuario.id_usuario);
+
+      // Invalidar el codigo anterior y conservar los intentos
+      await conexion.query(`
+        UPDATE desafio_2fa
+        SET correo_codigo_hash = $2,
+            expira_en = NOW() + INTERVAL '10 minutes'
+        WHERE id_desafio = $1
+      `, [
+        idDesafio,
+        nuevoHash
+      ]);
+
+      return {
+        correo: usuario.correo_institucional,
+        intentosRestantes: Math.max(
+          0,
+          Math.min(
+            MAX_INTENTOS - Number(desafio.correo_intentos),
+            MAX_INTENTOS - Number(usuario.totp_intentos_fallidos || 0)
+          )
+        )
+      };
+    });
+
+    // Enviar el correo fuera de la transaccion
+    try {
+
+      await enviarCorreo2FA(
+        datos.correo,
+        codigoCorreo
+      );
+
+      console.info(
+        '[2FA] Solicitud de reenvío aceptada'
+      );
+
+    } catch (error) {
+
+      console.error(
+        '[2FA] Error reenviando correo:',
+        error.message
+      );
+
+      throw new HttpError(
+        503,
+        'No fue posible reenviar el código. Espera antes de intentarlo nuevamente.'
+      );
+    }
+
+    return {
+      requiere2FA: true,
+      requiereConfiguracion: true,
+      requiereVerificacionCorreo: true,
+      idDesafio,
+      reenviado: true,
+      expiraEnSegundos: 600,
+      reenvioEnSegundos: 60,
+      intentosRestantes: datos.intentosRestantes
     };
   }
+
+
 
   // Verificar correo antes de mostrar el QR
   static async verificarCorreo(idDesafio, codigo) {

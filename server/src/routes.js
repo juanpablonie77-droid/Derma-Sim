@@ -242,6 +242,39 @@ router.post(
 // VERIFICACION DE CORREO PARA CONFIGURAR 2FA
 // ==================================================
 
+
+// ==================================================
+// REENVIO DE CODIGO DE CORREO 2FA
+// ==================================================
+
+router.post(
+  '/auth/reenviar-correo-2fa',
+
+  limitarUso(10),
+
+  validar((b) =>
+    typeof b.idDesafio !== 'string' ||
+    !/^[a-f0-9]{64}$/.test(b.idDesafio)
+      ? 'Desafío de autenticación inválido'
+      : null
+  ),
+
+  async (req, res) => {
+
+    const resultado =
+      await Desafio2FA.reenviarCorreo(
+        req.body.idDesafio,
+        limitarCorreoCuenta
+      );
+
+    res.set('Cache-Control', 'no-store');
+
+    res.json(resultado);
+  }
+);
+
+
+
 router.post(
   '/auth/verificar-correo-2fa',
   limitarUso(10),
